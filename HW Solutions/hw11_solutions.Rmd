@@ -1,0 +1,353 @@
+---
+title: "Homework 11"
+author: "Solutions"
+output: html_document
+---
+
+```{css, echo = F}
+.rsoln {
+background-color: #E6E6FA;
+}
+
+.soln {
+color: #5858d0;
+}
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE,
+                      warning = FALSE, error = TRUE,
+                      fig.height = 3)
+library(tidyverse)
+```
+
+```{r, echo=F}
+old <- theme_get()
+
+theme_set(theme(panel.background = element_rect(fill = "#ededfb")))
+```
+
+
+# Preliminaries
+
+- This file should be in `STAT240/homework` on your local computer.
+- Download `happiness_2019` and `dc_weather.csv` to `STAT240/data`.
+
+
+
+# Problem 1
+
+Match the six values of correlation to the scatterplots in `p1_choices.png`. Briefly justify your choices.
+
+[Graph C shows $r = -0.85$. There is a strong, but not perfect, negative correlation.]{.soln}
+
+- $r = -0.74$
+
+[Graph D shows $r = -0.74$. There a negative correlation that is not quite as strong as shown in graph C.]{.soln}
+
+- $r = 0.08$
+
+[Graph B shows $r = 0.08$.  There is no clear linear relationship between x and y, so correlation is approximately 0.]{.soln}
+
+- $r = 0.44$
+
+[Graph F shows $r = 0.44$.  There is a visible positive trend between x and y, but it is not very strong.]{.soln}
+
+- $r = 0.98$
+
+[Graph A shows $r = 0.98$.  There is a very strong positive relationship between x and y, but there is still a bit of random scatter present.]{.soln}
+
+- $r = 1$
+
+[Graph E shows $r = 1$.  There is a perfect linear relationship with no random error.]{.soln}
+
+
+# Problem 2
+
+The [Happiness index](https://www.kaggle.com/datasets/sougatapramanick/happiness-index-2018-2019) data contains information on the happiness index of different countries from 2018-2019.  We will focus on the happiness index (`Score`) and GDP per capita of countries in 2019.
+
+```{r}
+happiness <- read_csv("../data/happiness_2019.csv")
+
+# Remove spaces from column names
+names(happiness) <- make.names(names(happiness))
+```
+
+(a) Create a scatterplot of GDP per capita (x) versus happiness index (y) and calculate the correlation between length and weight.  Comment on the strength and magnitude of the linear relationship, and whether a linear model would be appropriate for this data.
+
+```{r, class.source="rsoln", class.output="rsoln"}
+happiness %>%
+  ggplot(aes(x = GDP.per.capita, y = Score)) +
+  geom_point()
+
+x <- happiness$GDP.per.capita
+y <- happiness$Score
+
+cor(x, y)
+```
+
+[Both the scatterplot and correlation indicate a fairly strong positive linear relationship.  Visually, the points are scattered around a line, so a linear model seems like a good fit for this data.]{.soln}
+
+(b) Calculate the slope and intercept of a least-squares linear regression model for GDP per capita versus happiness index.  Do this with the "by hand formulas" and check your work with R `lm()`.  Interpret the coefficients in context.
+
+```{r, class.source="rsoln", class.output="rsoln"}
+r <- cor(x, y)
+xbar <- mean(x); ybar <- mean(y)
+s_x <- sd(x); s_y <- sd(y)
+
+est_slope <- r * (s_y / s_x)
+est_intercept <- ybar - (xbar * est_slope)
+
+c(est_slope, est_intercept)
+```
+
+[The linear model is $\hat{y}_i = 3.4 + 2.22(x_i)$.  3.4 is the therotical happiness score for a country with 0 GDP per capital, and 2.22 is the expected increase in happiness score for 1 unit increase in GDP per capita.  We get the same results with `lm()`.]{.soln}
+
+```{r, class.source="rsoln", class.output="rsoln"}
+happiness_mod <- lm(Score ~ GDP.per.capita, data = happiness)
+
+happiness_mod
+```
+
+(c) Using your linear model, predict the happiness index for theoretical countries with 0.75, 1.25, and 2 GDP per capita.  Which of these predictions would you consider to be the least reliable, and why?
+
+```{r, class.source="rsoln", class.output="rsoln"}
+gdp <- c(0.75, 1.25, 2)
+
+# Using predict function
+predict(happiness_mod, newdata = tibble(GDP.per.capita = gdp))
+
+# By hand
+3.4 + (2.22 * gdp)
+```
+
+[The predictions for happiness index are approximately 5.065, 6.175, and 7.84.  I am most skeptical of the prediction at x = 2 GDP per capita, because that value is well outside the range of our original data.  We have only verified that the linear model is correct for values of x within [0, 1.684].  Predicting at a value of 2 is extrapolation.]{.soln}
+
+(d) What are the conclusions we can make about the relationship between GDP per capita and happiness index, based on the linear model?  Does money buy happiness?
+
+[Based on our linear model, we can say that countries with higher GDP per capita generally tend to have a higher happiness index.  However, we cannot make any conclusions about causality between the two variables.  It is possible that high GDP and high happiness are both related to other aspects of the country (e.g. more stable government and more social support).]{.soln}
+
+
+
+(e) Build and interpret a 98% CI for the true slope of the linear relationship between happiness index and GDP.  Does the interval cover 0?
+
+```{r, class.source="rsoln", class.output="rsoln"}
+summary(happiness_mod)
+
+n <- nrow(happiness)
+
+pt_est <- summary(happiness_mod)$coefficients[2, 1]
+se <- summary(happiness_mod)$coefficients[2, 2]
+```
+
+[The point estimate for the slope is 2.2181, and the standard error is 0.1369.  The critical value for 98% confidence is given by the 99th (or 1st) percentile of the T with n - 2 degrees of freedom.]{.soln}
+
+```{r, class.source="rsoln", class.output="rsoln"}
+cv <- qt(0.99, df = n-2)
+
+c(pt_est - cv*se, pt_est + cv*se)
+```
+
+[We are 98% confident that the true linear relationship between happiness index and GDP per capita is within (1.9, 2.54). This interval is entirely positive and does not cover 0.]{.soln}
+
+
+
+(f) Perform a hypothesis test of hypotheses $$H_0: \beta_1 = 0 \quad \text{versus}\quad H_A: \beta_1 \neq 0$$ for the slope of the happiness model.  What is the test statistic, p-value, and conclusion at the 2% level?
+
+```{r, class.source="rsoln", class.output="rsoln"}
+n <- nrow(happiness)
+pt_est <- summary(happiness_mod)$coefficients[2, 1]
+se <- summary(happiness_mod)$coefficients[2, 2]
+
+test_stat <- (pt_est - 0) / se
+```
+
+
+[The test statistic is 
+$$\frac{\hat{\beta}_1 - 0}{\hat{se}(\hat{\beta}_1)} = \frac{2.2181}{0.1369} = 16.2$$
+ Under the null, this comes from a T distribution with $n - 2 = 154$ degrees of freedom.   So our p-value is the area outside of -16.2 and 16.2 on the $T_{n-2}$ curve.]{.soln}
+
+```{r, class.source="rsoln", class.output="rsoln"}
+2*pt(test_stat, df = n-2, lower.tail = F)
+```
+
+[We have a very small p-value which is much smaller than $\alpha = 0.02$.  We reject the null since we have strong evidence that the true slope is nonzero.]{.soln}
+
+
+# Problem 3
+
+Consider predicting the happiness index of a country with 1 GDP per capita.
+
+(a) Build a *prediction interval* for the happiness index of a new country with $x^* = 1$ GDP per capita.  You can use the `predict()` function.
+
+```{r, class.source="rsoln", class.output="rsoln"}
+predict(happiness_mod, newdata = tibble(GDP.per.capita = 1),
+        interval = "prediction")
+```
+
+
+(b) Build a *confidence interval* for the height of the regression line at $x^* = 1$.  You can use the `predict()` function.
+
+```{r, class.source="rsoln", class.output="rsoln"}
+predict(happiness_mod, newdata = tibble(GDP.per.capita = 1),
+        interval = "confidence")
+```
+
+(c) Explain the difference in how the prediction and confidence intervals are calculated.
+
+[A prediction interval predicts the y value for a single new observation.  A confidence interval predicts the *average* y value for a certain value of x, which results in a narrower interval.  The standard error of the prediction interval for $\hat{y}|x^* $ is larger than the standard error of the confidence interval for $E(\hat{y}|x^*)$]{.soln}
+
+
+# Problem 4
+
+26 measurements of outside low temperature (in C) and gas consumption (in 1000's of cubic feet) are taken for a house in England.  A linear model was fit to relate gas consumption to outside temperature.  Use the coefficient table of the lm summary output given in `hw11p4.png` to answer the following questions.
+
+(a) Complete a test at the 5% level to determine whether the slope of the linear relationship between gas consumption and temperature is less than -0.3.  Include hypotheses, test statistic, p-value, and a conclusion.
+
+[We have hypotheses
+$$H_0: \beta_1 = -0.3 \quad \text{versus} \quad H_A: \beta_1 < -0.3$$
+and we can calculate a T test statistic based on the estimated slope and its standard error given in the summary table.]{.soln}
+
+```{r, class.source="rsoln", class.output="rsoln"}
+est_slope <- -0.39324
+se <- 0.01959
+
+test_stat <- (est_slope - (-0.3)) / se
+test_stat
+```
+
+[The p-value for this test is the area below our test statistic on the T with $n - 2 = 24$ degrees of freedom.]{.soln}
+
+```{r, class.source="rsoln", class.output="rsoln"}
+n <- 26
+
+pt(test_stat, df = n-2)
+```
+
+[We have a small p-value less than the significance level of 0.05, so we reject the null hypothesis.  We have evidence that the true slope is less than -0.3.]{.soln}
+
+(b) The 11th point in the data has a residual value of 0.17.  Does the linear model overestimate or underestimate the gas consumption on that day?
+
+[A positive residual ($y_i - \hat{y}_i$) means that the observed point lies above the line, so the linear model underestimates the actual gas consumption on that day.]{.soln}
+
+(c) The outside low temperature on the day when the 11th point of data was recorded was 5.4 degrees C.  How much gas was actually consumed on this day?
+
+[According to the estimated slope/intercept given in the summary output, the predicted gas consumption is 
+$$\hat{y}_i \;=\; 6.85383 - 0.39324(5.4) \;=\; 4.73$$
+Since the residual 0.17 is the difference between the observed and fitted $y$, we can solve for the observed $y$.
+$$0.17 \;=\; y_i - 4.73 \quad \rightarrow \quad y_i \;=\; 4.73 + 0.17 \;=\; 4.9$$]{.soln}
+
+(d) We know that the standard deviation of the temperature measurements are larger than the standard deviation of the gas consumption measurements.  Which of the four statements is true about the correlation between temperature and gas consumption, and why?
+
+- The correlation is between -1 and -0.393.
+- The correlation is between -0.393 and 0.
+- The correlation is between 0 and 0.393.
+- The correlation is between 0.393 and 1.
+
+[The third and fourth statements must be false, since we know that a negative linear model slope means the correlation between x and y are negative. From the formula for slope, we have
+$$-0.393 \;=\; r\Big(\frac{s_Y}{s_X}\Big) \quad \rightarrow \quad r \;=\; \Big(\frac{s_X}{s_Y}\Big)(-0.393)$$
+From the statement of the problem, $\frac{s_X}{s_Y}$ is a number greater than 1, so the correlation must have a larger magnitude than the slope of -0.393.  The first statement is correct.]{.soln}
+
+
+# Problem 5
+
+Which of the following conditions lead to a smaller prediction error?  Briefly explain your choices.
+
+- A smaller sample size vs a larger sample size
+
+[A larger sample size results in a smaller prediction error.  Having more data means that our model is more reliable.]{.soln}
+
+- A smaller value of $\sigma$ vs a larger value of $\sigma$
+
+[A smaller value of $\sigma$ results in a smaller prediction error.  When the points are less spread out around the line, our linear model does a better job of prediction.]{.soln}
+
+- Predicting closer to $\bar{x}$ vs predicting further from $\bar{x}$
+
+[Predicting closer to $\bar{x}$ results in a smaller prediction error.  Our linear model is more reliable in the center of our original data]{.soln}
+
+- A smaller variance vs a larger variance in the original $X$ data
+
+[A larger variance in the original $X$ data results in a smaller prediction error.  If our original model covers a wider "range" of possible x values, it does a better job of prediction.]{.soln}
+
+
+# Problem 6
+
+The file `dc_weather.csv` contains weather data for Washington, DC from August 2018 to August 2024. 
+
+```{r}
+weather <- read_csv("../data/dc_weather.csv")
+```
+
+(a) Make a plot of minimum temperature (in C) on the x axis versus dew point on the y axis.  Comment on the shape of the data.
+
+```{r, class.source="rsoln", class.output="rsoln"}
+ggplot(weather, aes(x = tempmin, y = dew)) + 
+  geom_point() +
+  labs(x = "Minimum Temperature (C)", y = "Dew Point")
+```
+
+[There appears to be a strong, positive linear relationship between the two variables.]{.soln}
+
+(b) Use R's `lm()` to fit a linear model for dew point in terms of minimum temperature.  Perform a residual analysis to assess the validity of this model.
+
+```{r, class.source="rsoln", class.output="rsoln"}
+weather_mod <- lm(dew ~ tempmin, data = weather)
+
+# Build residual plot
+weather %>%
+  mutate(residuals = resid(weather_mod)) %>%
+  ggplot(aes(x = tempmin, y = residuals)) +
+  geom_point() +
+  geom_hline(yintercept = 0)
+```
+
+[The residual plot suggests that X and Y have a linear relationship, and the residuals are approximately normal around 0.  There may be a few concerns with constant variance for higher values of minimum temperature.]{.soln}
+
+
+# Problem 7
+
+We want to test whether the slope of the linear relationship between minimum temperature and dew point is greater than 1.  Write hypotheses corresponding to the question of interest and carry out the test on the weather data.  Make a conclusion with $\alpha = 0.05$.
+
+[The wording "greater than 1" suggests a pair of one-sided hypotheses.  The alternative represents the true slope being greater than 1.  This gives hypotheses
+$$H_0: \beta_1 = 1 \quad \text{versus} \quad H_A: \beta_1 > 1$$]{.soln}
+
+```{r, class.source="rsoln", class.output="rsoln"}
+n <- nrow(weather)
+pt_est <- summary(weather_mod)$coefficients[2, 1]
+se <- summary(weather_mod)$coefficients[2, 2]
+
+test_stat <- (pt_est - 1) / se
+```
+
+[The test statistic is 
+$$\frac{\hat{\beta}_1 - 1}{\hat{se}(\hat{\beta}_1)} = \frac{0.062498}{0.005787} = 10.8$$
+Under the null, this comes from a T distribution with $n - 2 = 3317$ degrees of freedom.  Since our alternative suggests we are looking for a result in the positive direction, our p-value is the area on a $T_{3317}$ curve *above* 10.8.]{.soln}
+
+```{r, class.source="rsoln", class.output="rsoln"}
+pt(test_stat, df = n-2, lower.tail = F)
+```
+
+[Our p-value is virtually 0, so we reject the null.  We have evidence that the linear relationship between dew point and minimum temperature is greater than 1.]{.soln}
+
+
+# Problem 8
+
+A one-sided hypothesis test of 
+
+$$H_A: \beta_1 > 0$$
+
+is performed on a linear model.  The p-value of this test is 0.035.  What would be the p-value if the same data was used to test the following alternatives?
+
+[The p-value would be 1 - 0.035 = 0.965.]{.soln}
+
+(b) $$H_A: \beta_1 \neq 0$$
+
+[The p-value would be 2*0.035 = 0.07.]{.soln}
+
+
+
+
+
+
+
+
